@@ -79,6 +79,9 @@ export default async function Image() {
         {/* Tagline */}
         <div
           style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
             fontSize: 52,
             fontWeight: 800,
             color: "#1b1a18",
@@ -88,8 +91,7 @@ export default async function Image() {
             marginBottom: 24,
           }}
         >
-          Split Group Expenses.
-          <br />
+          <span>Split Group Expenses.</span>
           <span style={{ color: "#0a776a" }}>No App Required.</span>
         </div>
 

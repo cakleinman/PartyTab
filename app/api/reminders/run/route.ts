@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { runReminders } from "@/lib/reminders/runner";
 import { ok, error as apiError } from "@/lib/api/response";
 
-export async function POST(req: NextRequest) {
+// Vercel Cron invokes `vercel.json` cron paths with GET. POST is kept for manual triggers.
+async function handle(req: NextRequest) {
   // Verify Cron secret - REQUIRED for security
   const authHeader = req.headers.get("authorization");
   if (!process.env.CRON_SECRET) {
@@ -21,3 +22,6 @@ export async function POST(req: NextRequest) {
     return apiError(500, "internal_error", "Internal Server Error");
   }
 }
+
+export const GET = handle;
+export const POST = handle;

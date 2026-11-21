@@ -31,7 +31,7 @@ PartyTab is a group expense-splitting web app. Users create tabs, invite friends
 ```bash
 npm run dev              # Dev server (port 3000)
 npm run build            # Production build (runs prisma generate)
-npm run test             # Vitest unit tests (~183 cases across 22 files)
+npm run test             # Vitest unit tests (~207 cases across 24 files)
 npm run test:e2e         # Playwright E2E tests
 npm run lint             # ESLint
 npm run typecheck        # TypeScript type checking
