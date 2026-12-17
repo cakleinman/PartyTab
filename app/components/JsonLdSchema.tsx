@@ -165,7 +165,7 @@ export function BlogPostJsonLd({
         "@type": "BlogPosting",
         headline: title,
         description,
-        image: image ?? `${SITE_URL}/opengraph-image`,
+        image: image ?? `${SITE_URL}/og-image.png`,
         url: `${SITE_URL}/blog/${slug}`,
         datePublished,
         dateModified: dateModified ?? datePublished,

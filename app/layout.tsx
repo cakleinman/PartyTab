@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "PartyTab - Free Bill Splitting App",
@@ -62,7 +62,7 @@ export const metadata: Metadata = {
     title: "PartyTab | Free Bill Splitting App",
     description:
       "Split group expenses for trips, dinners, and roommates — no app download needed. Track who paid what and settle up with minimal payments.",
-    images: ["/opengraph-image"],
+    images: ["/og-image.png"],
   },
   robots: {
     index: true,
