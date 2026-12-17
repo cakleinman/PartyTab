@@ -1,11 +1,17 @@
 # PartyTab robots.txt
 # https://partytab.app
 
+# General crawlers plus AI search crawlers (welcome to index and cite our content).
+# The AI search bots share this group so they get the same Disallow rules:
+# a bot with its own group ignores the "*" group entirely.
 User-agent: *
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: GoogleOther
 Allow: /
-
-# Sitemap location
-Sitemap: https://partytab.app/sitemap.xml
 
 # Block auth and API routes from indexing
 Disallow: /login
@@ -25,25 +31,6 @@ Allow: /privacy
 Allow: /terms
 Allow: /upgrade
 
-# AI search crawlers — welcome to index and cite our content
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: GoogleOther
-Allow: /
-
 # AI training-only crawlers — block bulk scraping for model training
 User-agent: anthropic-ai
 Disallow: /
@@ -56,3 +43,6 @@ Disallow: /
 
 User-agent: Bytespider
 Disallow: /
+
+# Sitemap location
+Sitemap: https://partytab.app/sitemap.xml
