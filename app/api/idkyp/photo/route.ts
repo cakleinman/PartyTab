@@ -3,6 +3,7 @@ import { getUserFromSession } from "@/lib/api/guards";
 import { isValidPhotoName, resolvePhotoUri } from "@/lib/idkyp/places";
 import { reservePlacesCall } from "@/lib/idkyp/budget";
 import { PHOTO_BY_CUISINE } from "@/lib/idkyp/geo";
+import { isIdkypEnabled } from "@/lib/idkyp/flag";
 
 /**
  * Lazy Places photo proxy. Restaurant cards point their <img>/background at
@@ -12,6 +13,7 @@ import { PHOTO_BY_CUISINE } from "@/lib/idkyp/geo";
  * cuisine placeholder, never an error image.
  */
 export async function GET(request: Request) {
+  if (!isIdkypEnabled()) return new NextResponse(null, { status: 404 });
   const url = new URL(request.url);
   const name = url.searchParams.get("name") ?? "";
   const cuisine = url.searchParams.get("c") ?? "";

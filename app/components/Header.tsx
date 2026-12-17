@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { InstallAppButton } from "./InstallAppButton";
 import { NotificationBell } from "./NotificationBell";
+import { isIdkypEnabled } from "@/lib/idkyp/flag";
 
 type AuthStatus = "loading" | "signed_out" | "guest" | "basic" | "pro";
 
@@ -60,7 +61,7 @@ export function Header() {
           )}
           <InstallAppButton />
           {isSignedIn && <NotificationBell />}
-          {isSignedIn && (
+          {isSignedIn && isIdkypEnabled() && (
             <Link
               href="/idkyp"
               className="text-ink-400 hover:text-ink-700 transition"

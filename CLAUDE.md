@@ -5,7 +5,7 @@
 PartyTab is a group expense-splitting web app. Users create tabs, invite friends, track expenses with even or custom splits, and settle up with minimal transfers. Pro subscribers get AI-powered receipt scanning, item-level claiming, and automated payment reminders.
 
 **Production URL:** https://partytab.app
-**Current version:** 1.2.1 (IDKYP Places cost controls)
+**Current version:** 1.2.1 (IDKYP Places cost controls; IDKYP parked behind a flag)
 
 ## Tech Stack
 
@@ -50,7 +50,7 @@ app/
   share/                 # Public shareable tab summary pages (no auth)
   tabs/                  # Core app pages (tab dashboard, expenses, settlement)
   settings/              # Account settings page (payment methods, profile, danger zone)
-  idkyp/                 # "I Don't Know, You Pick" — restaurant-decision feature (in progress on feature/idkyp)
+  idkyp/                 # "I Don't Know, You Pick" — restaurant-decision feature (PARKED: off unless NEXT_PUBLIC_IDKYP_ENABLED=true)
   auth/ login/ signin/ register/ join/ claim/  # Auth flows
   upgrade/ feedback/ demo/ how-it-works/       # App pages
   blog/ use-cases/ compare/ privacy/ terms/    # SEO/marketing/legal
@@ -62,7 +62,7 @@ lib/
   db/                    # prisma.ts (singleton client)
   email/                 # client.ts (Postmark + escapeHtml)
   idkyp/                 # types.ts, places.ts (Google Places client), geo.ts (distance + isOpenAt),
-                         # usage.ts (freemium quota), budget.ts (Places spend cap), filters.ts,
+                         # usage.ts (freemium quota), budget.ts (Places spend cap), flag.ts (isIdkypEnabled), filters.ts,
                          # elimination.ts, meal.ts, data.ts (demo)
   money/                 # cents.ts (parsing/formatting), allocation.ts (distribution)
   payment/               # venmo.ts (deep link utilities)
@@ -114,6 +114,7 @@ prisma/                  # schema.prisma + migrations (12 migration files)
 - Guest cookie is `partytab_session` with HMAC-SHA256 — don't confuse with NextAuth session
 - Supabase is used ONLY for file storage (receipts) — all data lives in Prisma/PostgreSQL
 - Rate limiting falls back to in-memory Maps when Upstash is not configured
+- **IDKYP is parked:** page, header icon and all `/api/idkyp/*` routes 404 unless `NEXT_PUBLIC_IDKYP_ENABLED=true` (inlined at build — redeploy after changing). CI E2E sets it so the spec still runs.
 - **IDKYP:** places data must come from the server-side proxy at `/api/idkyp/places` — never expose `GOOGLE_PLACES_API_KEY` to the client. Freemium quota = 4 decisions/month free, unlimited for Pro (`lib/idkyp/usage.ts`).
 - **IDKYP cost:** every billable Google call must go through `reservePlacesCall()` (`lib/idkyp/budget.ts`, Postgres-backed daily/monthly/per-user caps). Never resolve photos or call Place Details eagerly in search — photos are lazy `/api/idkyp/photo` proxy URLs. An unbounded fan-out here once cost ~$70.
 
@@ -121,7 +122,7 @@ prisma/                  # schema.prisma + migrations (12 migration files)
 
 **Required:** `DATABASE_URL`, `SESSION_SECRET`, `APP_BASE_URL`, `AUTH_SECRET`
 
-**Optional (features degrade gracefully):** `GOOGLE_CLIENT_ID`/`SECRET`, `STRIPE_SECRET_KEY` + price IDs, `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `POSTMARK_SERVER_TOKEN`, `UPSTASH_REDIS_REST_URL`/`TOKEN`, `PUSH_VAPID_PUBLIC_KEY`/`PRIVATE_KEY`, `GOOGLE_PLACES_API_KEY` (IDKYP), `IDKYP_PLACES_DAILY_CALL_LIMIT` (100) / `IDKYP_PLACES_MONTHLY_CALL_LIMIT` (1000) / `IDKYP_PLACES_USER_DAILY_CALL_LIMIT` (40) — 0 = kill switch, `IDKYP_PLACES_MAX_PAGES` (1–3, default 1), `IDKYP_PLACES_CACHE_TTL_SECONDS` (6h)
+**Optional (features degrade gracefully):** `GOOGLE_CLIENT_ID`/`SECRET`, `STRIPE_SECRET_KEY` + price IDs, `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `POSTMARK_SERVER_TOKEN`, `UPSTASH_REDIS_REST_URL`/`TOKEN`, `PUSH_VAPID_PUBLIC_KEY`/`PRIVATE_KEY`, `NEXT_PUBLIC_IDKYP_ENABLED` (IDKYP on/off, default off), `GOOGLE_PLACES_API_KEY` (IDKYP), `IDKYP_PLACES_DAILY_CALL_LIMIT` (100) / `IDKYP_PLACES_MONTHLY_CALL_LIMIT` (1000) / `IDKYP_PLACES_USER_DAILY_CALL_LIMIT` (40) — 0 = kill switch, `IDKYP_PLACES_MAX_PAGES` (1–3, default 1), `IDKYP_PLACES_CACHE_TTL_SECONDS` (6h)
 
 ## Deployment
 
@@ -131,7 +132,7 @@ prisma/                  # schema.prisma + migrations (12 migration files)
 
 ### Changelog
 
-- **1.2.1** — IDKYP Places cost controls after a ~$70 Google bill. Search was fanning out to up to ~243 billable calls (3 Text Search pages + 60 Place Details photo fallbacks + 180 eager photo lookups) and re-firing on every pin drag. Now: 1 Text Search page per cache miss, no Details calls, photos resolved lazily via `/api/idkyp/photo`, cache snapped to ~1 km grid + radius buckets (6h TTL), Postgres-backed spend caps (`IdkypPlacesBudget` model, `lib/idkyp/budget.ts`) that fall back to demo data/placeholders, and searches blocked once the free decision quota is used. Counts: 216 tests / 25 files, 12 migrations, ~60 routes.
+- **1.2.1** — IDKYP Places cost controls after a ~$70 Google bill. Search was fanning out to up to ~243 billable calls (3 Text Search pages + 60 Place Details photo fallbacks + 180 eager photo lookups) and re-firing on every pin drag. Now: 1 Text Search page per cache miss, no Details calls, photos resolved lazily via `/api/idkyp/photo`, cache snapped to ~1 km grid + radius buckets (6h TTL), Postgres-backed spend caps (`IdkypPlacesBudget` model, `lib/idkyp/budget.ts`) that fall back to demo data/placeholders, and searches blocked once the free decision quota is used. IDKYP parked (hidden + 404) behind `NEXT_PUBLIC_IDKYP_ENABLED`. Counts: 216 tests / 25 files, 12 migrations, ~60 routes.
 - **1.2.0** — IDKYP shipped and iterated. Phases 4–8 layered onto v1: animations + a11y + auto-geolocation (Phase 4), real Places photos + openNow + hours (Phase 5), auto-route directions (Phase 6), auto-search on pin/radius + When picker + photo gallery + styled markers (Phase 7), Text Search pagination (60 results across 3 pages, Phase 8). Now-mode filter respects `openNow=false`; Custom mode + Now-mode `openNow=null` fallback compute from `regularOpeningHours.periods` via `isOpenAt(periods, date)` in `lib/idkyp/geo.ts`. Inline help banner when geolocation is denied. Photo-resolution telemetry warns when Places returns no photos. Counts: 183 tests / 22 files, 11 migrations, ~59 routes.
 - **1.1.0** — IDKYP feature scaffolding: new `/idkyp` page, `lib/idkyp/` modules, three `/api/idkyp/*` stub routes (501 until Phase 2+3), `IdkypUsage` + `IdkypDecision` Prisma models with RLS deny-all migration, Header icon nav entry, `GOOGLE_PLACES_API_KEY` documented as optional. `lib/passkeys/` added to inventory. `not_implemented` + `service_unavailable` ErrorCodes added.
 - **1.0.1** — Add ink-400 color token (#756e68) for WCAG AA contrast compliance (4.70:1 on sand-50). Set up changelog system.

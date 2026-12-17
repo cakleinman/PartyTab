@@ -1,3 +1,4 @@
+import { isIdkypEnabled } from "@/lib/idkyp/flag";
 import { withSimpleApiHandler } from "@/lib/api/handler";
 import { created } from "@/lib/api/response";
 import { throwApiError } from "@/lib/api/errors";
@@ -14,6 +15,7 @@ type DecisionBody = {
 };
 
 export const POST = withSimpleApiHandler(async (request) => {
+  if (!isIdkypEnabled()) throwApiError(404, "not_found", "Not found");
   const user = await getUserFromSession();
   if (!user) throwApiError(401, "unauthorized", "Sign in to record decisions");
 
