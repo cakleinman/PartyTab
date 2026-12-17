@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AuthorBio } from "@/app/components/AuthorBio";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 import { BlogPostJsonLd, BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
 
 export const metadata: Metadata = {
@@ -23,13 +22,11 @@ export const metadata: Metadata = {
         description:
             "Set a realistic budget, split costs fairly, and avoid awkward money talks.",
         url: "https://partytab.app/blog/bachelor-party-budget-guide",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "The Ultimate Bachelor Party Budget Guide (2026)",
         description: "Set a realistic budget, split costs fairly, and avoid awkward money talks.",
-        images: TWITTER_IMAGE,
     },
     alternates: {
         canonical: "https://partytab.app/blog/bachelor-party-budget-guide",

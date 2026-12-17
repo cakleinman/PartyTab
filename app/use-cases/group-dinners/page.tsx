@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
 import { FaqSection } from "@/app/components/FaqSection";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 const FAQS = [
     {
@@ -44,14 +43,12 @@ export const metadata: Metadata = {
             "Split restaurant bills fairly—even when everyone orders differently.",
         url: "https://partytab.app/use-cases/group-dinners",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "Group Dinner Bill Splitter | PartyTab",
         description:
             "Split restaurant bills fairly—even when everyone orders differently.",
-        images: TWITTER_IMAGE,
     },
     alternates: {
         canonical: "https://partytab.app/use-cases/group-dinners",

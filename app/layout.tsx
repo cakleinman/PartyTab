@@ -48,21 +48,12 @@ export const metadata: Metadata = {
     siteName: "PartyTab",
     type: "website",
     locale: "en_US",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "PartyTab - Free Bill Splitting App",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "PartyTab | Free Bill Splitting App",
     description:
       "Split group expenses for trips, dinners, and roommates — no app download needed. Track who paid what and settle up with minimal payments.",
-    images: ["/og-image.png"],
   },
   robots: {
     index: true,

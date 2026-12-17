@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
 import { FaqSection } from "@/app/components/FaqSection";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 const FAQS = [
     {
@@ -44,14 +43,12 @@ export const metadata: Metadata = {
             "Split ski trip costs fairly—cabin rentals, lift tickets, and more. No app download required.",
         url: "https://partytab.app/use-cases/ski-trips",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "Ski Trip Expense Splitter | PartyTab",
         description:
             "Split ski trip costs fairly—cabin rentals, lift tickets, and more. No app download required.",
-        images: TWITTER_IMAGE,
     },
     alternates: {
         canonical: "https://partytab.app/use-cases/ski-trips",

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HowToJsonLd, FaqPageJsonLd, BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 export const metadata: Metadata = {
     title: "How PartyTab Works | Split Group Expenses Easily",
@@ -21,13 +20,11 @@ export const metadata: Metadata = {
         description: "Create a tab, add expenses, settle up. It's that simple.",
         url: "https://partytab.app/how-it-works",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "How PartyTab Works - Easy Expense Splitting",
         description: "Create a tab, add expenses, settle up. It's that simple.",
-        images: TWITTER_IMAGE,
     },
 };
 

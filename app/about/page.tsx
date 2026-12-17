@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 export const metadata: Metadata = {
     title: "About PartyTab | Free Bill Splitting, No App Required",
@@ -19,14 +18,12 @@ export const metadata: Metadata = {
             "A free, browser-based bill splitting app built to settle group expenses without the awkwardness.",
         url: "https://partytab.app/about",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "About PartyTab",
         description:
             "A free, browser-based bill splitting app built to settle group expenses without the awkwardness.",
-        images: TWITTER_IMAGE,
     },
     alternates: {
         canonical: "https://partytab.app/about",

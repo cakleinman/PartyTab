@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
 import { FaqSection } from "@/app/components/FaqSection";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 const FAQS = [
     {
@@ -44,14 +43,12 @@ export const metadata: Metadata = {
             "Split rent, utilities, and household expenses. Track who paid what easily.",
         url: "https://partytab.app/use-cases/roommates",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "Roommate Bill Splitting | PartyTab",
         description:
             "Split rent, utilities, and household expenses. Track who paid what easily.",
-        images: TWITTER_IMAGE,
     },
     alternates: {
         canonical: "https://partytab.app/use-cases/roommates",
