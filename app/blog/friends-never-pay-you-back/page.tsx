@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { AuthorBio } from "@/app/components/AuthorBio";
 import { SourceLink } from "@/app/components/SourceLink";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 import { BlogPostJsonLd, BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
 
 // Primary sources — each verified to state the cited figure (checked 2026-06-02).
@@ -30,13 +29,11 @@ export const metadata: Metadata = {
     title: "Why 30% of Borrowed Money is Never Repaid (And How to Stop Being a Statistic)",
     description: "The brutal statistics on lending money to friends—and how to protect yourself",
     url: "https://partytab.app/blog/friends-never-pay-you-back",
-    images: OG_IMAGE,
   },
   twitter: {
     card: "summary_large_image",
     title: "Why 30% of Borrowed Money is Never Repaid (And How to Stop Being a Statistic)",
     description: "The brutal statistics on lending money to friends—and how to protect yourself",
-    images: TWITTER_IMAGE,
   },
   alternates: { canonical: "https://partytab.app/blog/friends-never-pay-you-back" },
 };

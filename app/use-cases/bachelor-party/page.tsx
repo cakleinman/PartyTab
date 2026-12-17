@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
 import { FaqSection } from "@/app/components/FaqSection";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 const FAQS = [
     {
@@ -44,14 +43,12 @@ export const metadata: Metadata = {
             "Split bachelor party expenses easily. Track who paid what and settle up without the drama.",
         url: "https://partytab.app/use-cases/bachelor-party",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "Bachelor Party Expense Splitter | PartyTab",
         description:
             "Split bachelor party expenses easily. Track who paid what and settle up without the drama.",
-        images: TWITTER_IMAGE,
     },
     alternates: {
         canonical: "https://partytab.app/use-cases/bachelor-party",

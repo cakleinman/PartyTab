@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FaqPageJsonLd, BreadcrumbJsonLd } from "@/app/components/JsonLdSchema";
-import { OG_IMAGE, TWITTER_IMAGE } from "@/lib/seo";
 
 export const metadata: Metadata = {
     title: "PartyTab vs Splitwise: Bill Splitting Compared (2026)",
@@ -24,14 +23,12 @@ export const metadata: Metadata = {
             "Complete comparison of PartyTab and Splitwise. Features, pricing, and user experience.",
         url: "https://partytab.app/compare/splitwise",
         type: "website",
-        images: OG_IMAGE,
     },
     twitter: {
         card: "summary_large_image",
         title: "PartyTab vs Splitwise - Which Bill Splitter is Best?",
         description:
             "Complete comparison of PartyTab and Splitwise. Features, pricing, and user experience.",
-        images: TWITTER_IMAGE,
     },
 };
 
