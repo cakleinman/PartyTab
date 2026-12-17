@@ -6,11 +6,11 @@ import type { Metadata } from "next";
  */
 export const OG_IMAGE: NonNullable<NonNullable<Metadata["openGraph"]>["images"]> = [
   {
-    url: "/opengraph-image",
+    url: "/og-image.png",
     width: 1200,
     height: 630,
     alt: "PartyTab - Free Bill Splitting App",
   },
 ];
 
-export const TWITTER_IMAGE = "/opengraph-image";
+export const TWITTER_IMAGE = "/og-image.png";
