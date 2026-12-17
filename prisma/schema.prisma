@@ -487,3 +487,13 @@ model IdkypDecision {
   @@index([userId, createdAt])
   @@map("idkyp_decision")
 }
+
+/// Counters of billable Google Places calls, used as a hard spend cap.
+/// `period` keys: "day:YYYY-MM-DD", "month:YYYY-MM", "user:<userId>:YYYY-MM-DD".
+model IdkypPlacesBudget {
+  period    String   @id
+  calls     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("idkyp_places_budget")
+}

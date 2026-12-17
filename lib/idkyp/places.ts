@@ -18,15 +18,52 @@ export type PlacesResult = {
   mode: "live" | "demo";
 };
 
+export type PlacesFetchOptions = {
+  /**
+   * Called before EVERY billable Google request. Must throw to refuse the
+   * call (see lib/idkyp/budget.ts). Required in live mode so no code path can
+   * reach Google without passing through the spend cap.
+   */
+  reserveCall: () => Promise<void>;
+};
+
 const MILE_IN_METERS = 1609.344;
 const MAX_RESULTS_PER_PAGE = 20;
-const MAX_PAGES = 3; // Places Text Search caps at 60 results across 3 pages
+// Text Search bills per page. 20 results is plenty for a pick-3 game; allow up
+// to 3 pages (60 results) only if explicitly configured.
+const DEFAULT_MAX_PAGES = 1;
 const PHOTO_MAX_HEIGHT_PX = 800;
 const MAX_PHOTOS_PER_PLACE = 3;
+
+// Cache grid: snap the search center to ~1.1 km cells (2 decimal places) and
+// round the radius UP to a bucket, so dragging the pin around a neighborhood
+// or nudging the slider reuses one Google search instead of firing a new one.
+const CENTER_DECIMALS = 2;
+const RADIUS_BUCKETS_MI = [1, 2, 3, 5, 10, 15, 20, 30];
+
+function maxPages(): number {
+  const v = Number(process.env.IDKYP_PLACES_MAX_PAGES);
+  return Number.isInteger(v) && v >= 1 && v <= 3 ? v : DEFAULT_MAX_PAGES;
+}
+
+export function snapQuery(query: PlacesQuery): PlacesQuery {
+  const f = 10 ** CENTER_DECIMALS;
+  const radius =
+    RADIUS_BUCKETS_MI.find((b) => b >= query.radiusMiles) ??
+    RADIUS_BUCKETS_MI[RADIUS_BUCKETS_MI.length - 1];
+  return {
+    center: {
+      lat: Math.round(query.center.lat * f) / f,
+      lng: Math.round(query.center.lng * f) / f,
+    },
+    radiusMiles: radius,
+  };
+}
 
 // The New Places API emits transient 429 RESOURCE_EXHAUSTED / 5xx UNAVAILABLE
 // and recommends exponential backoff. Without it, a single hiccup turns the
 // whole search into a user-facing "HTTP 503" (see app/api/idkyp/places/route.ts).
+// Failed requests are not billed, so retries don't add cost.
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 const PLACES_MAX_ATTEMPTS = 3; // 1 initial + 2 retries
 const PLACES_BASE_BACKOFF_MS = 400;
@@ -120,35 +157,57 @@ export function isPlacesConfigured(): boolean {
   return Boolean(process.env.GOOGLE_PLACES_API_KEY);
 }
 
-export async function fetchNearbyRestaurants(query: PlacesQuery): Promise<PlacesResult> {
-  if (!isPlacesConfigured()) {
-    const { RESTAURANTS } = await import("./data");
-    return { restaurants: filterToRadius(RESTAURANTS, query), mode: "demo" };
-  }
+export async function demoRestaurants(query: PlacesQuery): Promise<PlacesResult> {
+  const { RESTAURANTS } = await import("./data");
+  return { restaurants: filterToRadius(RESTAURANTS, query), mode: "demo" };
+}
 
-  const cached = await readCache(query);
-  if (cached) return { restaurants: cached, mode: "live" };
+/**
+ * Cost model (per cache miss): `maxPages()` Text Search requests (default 1).
+ * Nothing else. Photos are NOT resolved here; each photo is a lazy proxy URL
+ * (`/api/idkyp/photo`) that costs one Photo request only if a browser
+ * actually displays it. There is no per-place Details call.
+ */
+export async function fetchNearbyRestaurants(
+  query: PlacesQuery,
+  options: PlacesFetchOptions,
+): Promise<PlacesResult> {
+  if (!isPlacesConfigured()) return demoRestaurants(query);
+
+  const snapped = snapQuery(query);
+  const cached = await readCache(snapped);
+  if (cached) return { restaurants: relocate(cached, query.center), mode: "live" };
 
   // Places API New: Nearby Search caps at 20 results with no pagination.
-  // Text Search supports pagination via pageToken up to 60 results across
-  // 3 pages, so we use Text Search with a textQuery + locationBias circle.
-  const radiusMeters = Math.min(query.radiusMiles * MILE_IN_METERS, 50_000);
+  // Text Search supports pagination via pageToken, so we use Text Search with
+  // a textQuery + locationBias circle.
+  const radiusMeters = Math.min(snapped.radiusMiles * MILE_IN_METERS, 50_000);
   const allPlaces: PlaceResponse[] = [];
   const seenIds = new Set<string>();
   let pageToken: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  const pages = maxPages();
+  for (let page = 0; page < pages; page++) {
     const requestBody: Record<string, unknown> = {
       textQuery: "restaurants",
       includedType: "restaurant",
       maxResultCount: MAX_RESULTS_PER_PAGE,
       locationBias: {
         circle: {
-          center: { latitude: query.center.lat, longitude: query.center.lng },
+          center: { latitude: snapped.center.lat, longitude: snapped.center.lng },
           radius: radiusMeters,
         },
       },
     };
     if (pageToken) requestBody.pageToken = pageToken;
+
+    // Spend cap. On page 0 a refusal propagates (caller falls back to demo);
+    // on later pages we just keep what we already have.
+    try {
+      await options.reserveCall();
+    } catch (e) {
+      if (page === 0) throw e;
+      break;
+    }
 
     const res = await fetchPlacesWithRetry("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
@@ -183,41 +242,17 @@ export async function fetchNearbyRestaurants(query: PlacesQuery): Promise<Places
     if (!pageToken) break;
   }
 
-  const draft = allPlaces.map((p, i) => adaptPlace(p, query.center, i + 1));
+  const restaurants = allPlaces.map((p, i) => adaptPlace(p, snapped.center, i + 1));
+  await writeCache(snapped, restaurants);
+  return { restaurants: relocate(restaurants, query.center), mode: "live" };
+}
 
-  // Resolve up to MAX_PHOTOS_PER_PLACE photo URLs per place, in parallel.
-  // Best-effort: any failure falls through to the cuisine-keyed Unsplash
-  // placeholder already populated by adaptPlace().
-  const restaurants = await Promise.all(
-    draft.map(async (r, i) => {
-      let photoNames = (allPlaces[i]?.photos ?? [])
-        .slice(0, MAX_PHOTOS_PER_PLACE)
-        .map((p) => p.name);
-      // Text Search frequently omits photos that Place Details returns in full.
-      // Fall back to a per-place Details lookup before giving up on real photos.
-      if (photoNames.length === 0) {
-        photoNames = (await fetchPlacePhotoNames(r.placeId)).slice(0, MAX_PHOTOS_PER_PLACE);
-      }
-      if (photoNames.length === 0) {
-        console.warn(`[idkyp] no Places photos for ${r.name} (${r.placeId}) after details fallback`);
-        return r;
-      }
-      const resolved = await Promise.all(
-        photoNames.map((n) => resolvePhotoUrl(n).catch(() => null)),
-      );
-      const urls = resolved.filter((u): u is string => Boolean(u));
-      if (urls.length === 0) {
-        console.warn(
-          `[idkyp] all ${photoNames.length} photo resolutions failed for ${r.name} (${r.placeId})`,
-        );
-        return r;
-      }
-      return { ...r, photo: urls[0], photos: urls };
-    }),
-  );
-
-  await writeCache(query, restaurants);
-  return { restaurants, mode: "live" };
+/** Recompute distance/drive time from the user's actual pin (cache is keyed by grid cell). */
+function relocate(list: Restaurant[], center: LatLng): Restaurant[] {
+  return list.map((r) => {
+    const dist = distanceMiles(center, { lat: r.lat, lng: r.lng });
+    return { ...r, distance: Math.round(dist * 10) / 10, drive: estDriveMinutes(dist) };
+  });
 }
 
 function filterToRadius(list: Restaurant[], query: PlacesQuery): Restaurant[] {
@@ -234,34 +269,47 @@ function filterToRadius(list: Restaurant[], query: PlacesQuery): Restaurant[] {
     .filter((r) => r.distance <= query.radiusMiles);
 }
 
-/**
- * Fetch photo resource names for a single place via Place Details. Text Search
- * often returns no `photos` array even when a place has photos; the Details
- * endpoint returns the canonical list. Best-effort — returns [] on any failure.
- */
-async function fetchPlacePhotoNames(placeId: string): Promise<string[]> {
-  try {
-    const res = await fetch(`https://places.googleapis.com/v1/places/${placeId}`, {
-      headers: {
-        "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY!,
-        "X-Goog-FieldMask": "photos.name",
-      },
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { photos?: { name: string }[] };
-    return (data.photos ?? []).map((p) => p.name);
-  } catch {
-    return [];
-  }
+// ----- Lazy photo proxy -----
+
+const PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{1,256}\/photos\/[A-Za-z0-9_-]{1,1024}$/;
+
+export function isValidPhotoName(name: string): boolean {
+  return PHOTO_NAME_RE.test(name);
 }
+
+/** Same-origin URL that resolves a Places photo only when the browser loads it. */
+export function photoProxyUrl(photoName: string, cuisine: string): string {
+  const qs = new URLSearchParams({ name: photoName, c: cuisine });
+  return `/api/idkyp/photo?${qs.toString()}`;
+}
+
+const PHOTO_URI_TTL_SECONDS = 6 * 60 * 60;
+const photoMemoryCache = new Map<string, { uri: string; expiresAt: number }>();
 
 /**
  * Resolve a Places Photo resource name to a Google CDN URL via
- * `skipHttpRedirect=true` (returns JSON with `photoUri` instead of a 302).
- * That CDN URL is signed/short-lived but loadable from the browser
- * without exposing our API key.
+ * `skipHttpRedirect=true` (returns JSON with `photoUri` instead of a 302), so
+ * the browser loads the image from Google's CDN without seeing our key.
+ * Cached so repeat views of the same photo are free.
  */
-async function resolvePhotoUrl(photoName: string): Promise<string | null> {
+export async function resolvePhotoUri(
+  photoName: string,
+  options: PlacesFetchOptions,
+): Promise<string | null> {
+  if (!isPlacesConfigured() || !isValidPhotoName(photoName)) return null;
+
+  const key = `idkyp:photo:${photoName}`;
+  const redis = getRedis();
+  if (redis) {
+    const hit = await redis.get<string>(key);
+    if (hit) return hit;
+  } else {
+    const mem = photoMemoryCache.get(key);
+    if (mem && mem.expiresAt > Date.now()) return mem.uri;
+  }
+
+  await options.reserveCall();
+
   const url = new URL(`https://places.googleapis.com/v1/${photoName}/media`);
   url.searchParams.set("maxHeightPx", String(PHOTO_MAX_HEIGHT_PX));
   url.searchParams.set("skipHttpRedirect", "true");
@@ -270,7 +318,15 @@ async function resolvePhotoUrl(photoName: string): Promise<string | null> {
   });
   if (!res.ok) return null;
   const data = (await res.json()) as { photoUri?: string };
-  return data.photoUri ?? null;
+  const uri = data.photoUri ?? null;
+  if (!uri) return null;
+
+  if (redis) {
+    await redis.set(key, uri, { ex: PHOTO_URI_TTL_SECONDS });
+  } else {
+    photoMemoryCache.set(key, { uri, expiresAt: Date.now() + PHOTO_URI_TTL_SECONDS * 1000 });
+  }
+  return uri;
 }
 
 // ----- Places API response adapter -----
@@ -354,6 +410,12 @@ export function adaptPlace(p: PlaceResponse, center: LatLng, id: number): Restau
   const lng = p.location?.longitude ?? center.lng;
   const dist = distanceMiles(center, { lat, lng });
   const cuisine = inferCuisine(p.types ?? []);
+  const placeholder = PHOTO_BY_CUISINE[cuisine] ?? PHOTO_BY_CUISINE.Restaurant;
+  const photoUrls = (p.photos ?? [])
+    .map((ph) => ph.name)
+    .filter(isValidPhotoName)
+    .slice(0, MAX_PHOTOS_PER_PLACE)
+    .map((name) => photoProxyUrl(name, cuisine));
   return {
     id,
     placeId: p.id,
@@ -368,8 +430,8 @@ export function adaptPlace(p: PlaceResponse, center: LatLng, id: number): Restau
     tags: TAGS_BY_CUISINE[cuisine] ?? [],
     lat,
     lng,
-    photo: PHOTO_BY_CUISINE[cuisine] ?? PHOTO_BY_CUISINE.Restaurant,
-    photos: [PHOTO_BY_CUISINE[cuisine] ?? PHOTO_BY_CUISINE.Restaurant],
+    photo: photoUrls[0] ?? placeholder,
+    photos: photoUrls.length > 0 ? photoUrls : [placeholder],
     hours: p.regularOpeningHours?.weekdayDescriptions ?? null,
     periods: adaptPeriods(p.regularOpeningHours?.periods),
     openNow: typeof p.currentOpeningHours?.openNow === "boolean" ? p.currentOpeningHours.openNow : null,
@@ -384,24 +446,24 @@ export function adaptPlace(p: PlaceResponse, center: LatLng, id: number): Restau
 const memoryCache = new Map<string, { restaurants: Restaurant[]; expiresAt: number }>();
 
 function cacheKey(query: PlacesQuery): string {
-  const lat = query.center.lat.toFixed(3);
-  const lng = query.center.lng.toFixed(3);
+  const lat = query.center.lat.toFixed(CENTER_DECIMALS);
+  const lng = query.center.lng.toFixed(CENTER_DECIMALS);
   const radius = (Math.round(query.radiusMiles * 2) / 2).toFixed(1);
-  return `idkyp:places:${lat}:${lng}:${radius}`;
+  return `idkyp:places:v2:${lat}:${lng}:${radius}`;
 }
 
 function cacheTtlSeconds(): number {
   const v = Number(process.env.IDKYP_PLACES_CACHE_TTL_SECONDS);
-  // 30 minutes default — Places Photo CDN URLs are short-lived so we keep
-  // cached restaurant rows relatively fresh.
-  return Number.isFinite(v) && v > 0 ? v : 1800;
+  // 6 hours default. Rows hold lazy photo proxy URLs (not short-lived signed
+  // CDN URLs), so they stay valid for the whole TTL.
+  return Number.isFinite(v) && v > 0 ? v : 6 * 60 * 60;
 }
 
 async function readCache(query: PlacesQuery): Promise<Restaurant[] | null> {
   const key = cacheKey(query);
   const redis = getRedis();
   if (redis) {
-    const hit = await redis.get<Restaurant[]>(key);
+    const hit = await redis.get<Restaurant[]>(key).catch(() => null);
     return hit ?? null;
   }
   const mem = memoryCache.get(key);

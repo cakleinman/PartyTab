@@ -2,7 +2,9 @@ import { withSimpleApiHandler } from "@/lib/api/handler";
 import { error, ok } from "@/lib/api/response";
 import { throwApiError } from "@/lib/api/errors";
 import { getUserFromSession } from "@/lib/api/guards";
-import { fetchNearbyRestaurants } from "@/lib/idkyp/places";
+import { demoRestaurants, fetchNearbyRestaurants } from "@/lib/idkyp/places";
+import { isPlacesBudgetError, reservePlacesCall } from "@/lib/idkyp/budget";
+import { getIdkypQuotaInfo } from "@/lib/idkyp/usage";
 
 const MAX_RADIUS_MI = 30;
 const MIN_RADIUS_MI = 0.1;
@@ -31,13 +33,24 @@ export const POST = withSimpleApiHandler(async (request) => {
     throwApiError(400, "validation_error", `radiusMiles must be ${MIN_RADIUS_MI}..${MAX_RADIUS_MI}`);
   }
 
+  // Free users who've used their monthly decisions can't keep searching
+  // (each search can cost real money).
+  const quota = await getIdkypQuotaInfo(user.id);
+  if (!quota.unlimited && quota.remaining <= 0) {
+    throwApiError(429, "limit_exceeded", `Monthly IDKYP limit reached (${quota.limit}/month)`);
+  }
+
+  const query = { center: { lat, lng }, radiusMiles };
   try {
-    const result = await fetchNearbyRestaurants({
-      center: { lat, lng },
-      radiusMiles,
+    const result = await fetchNearbyRestaurants(query, {
+      reserveCall: () => reservePlacesCall(user.id),
     });
     return ok(result);
   } catch (e) {
+    if (isPlacesBudgetError(e)) {
+      // Spend cap hit: serve demo data rather than calling Google.
+      return ok(await demoRestaurants(query));
+    }
     console.error("[idkyp/places] upstream error:", e instanceof Error ? e.message : e);
     return error(503, "service_unavailable", "Restaurant search is temporarily unavailable");
   }
