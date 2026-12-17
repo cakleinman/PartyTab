@@ -283,6 +283,9 @@ export default function IdkypClient() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ lat: pin.lat, lng: pin.lng, radiusMiles }),
         });
+        if (res.status === 429) {
+          throw new Error("You've used this month's free picks. Upgrade to Pro for unlimited.");
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as {
           restaurants: Restaurant[];
@@ -306,7 +309,7 @@ export default function IdkypClient() {
   // Auto-fetch on map entry AND on subsequent pin/radius changes.
   // Waits for geolocation to resolve so we don't waste a call on MAP_CENTER.
   // Initial fetch fires immediately; subsequent (pin drag, radius slider)
-  // are debounced 600 ms to coalesce rapid changes. The lastSearched ref
+  // are debounced 1 s to coalesce rapid changes. The lastSearched ref
   // skips redundant identical fetches.
   const lastSearched = useRef<{ lat: number; lng: number; radius: number } | null>(null);
   useEffect(() => {
@@ -324,7 +327,7 @@ export default function IdkypClient() {
       return;
     }
 
-    const delay = prev ? 600 : 0;
+    const delay = prev ? 1000 : 0;
     const handle = window.setTimeout(() => {
       lastSearched.current = next;
       void searchHere({ lat: next.lat, lng: next.lng }, next.radius);

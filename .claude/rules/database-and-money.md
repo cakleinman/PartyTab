@@ -35,9 +35,10 @@ Tab  → TabReminderSetting → TabReminderLog
 ```
 User → IdkypUsage      (monthly decision quota — 4 free, unlimited Pro; @@unique[userId, month])
      → IdkypDecision   (log of completed decisions: winner restaurant + filters snapshot)
+IdkypPlacesBudget      (no FK; billable Google Places call counters keyed "day:…", "month:…", "user:<id>:…")
 ```
 
-Both tables use snake_case `@@map` (`idkyp_usage`, `idkyp_decision`) and have RLS deny-all on `anon`/`authenticated` (migration `20260522000000_add_idkyp`).
+Both tables use snake_case `@@map` (`idkyp_usage`, `idkyp_decision`) and have RLS deny-all on `anon`/`authenticated` (migration `20260522000000_add_idkyp`). `idkyp_places_budget` likewise (`20261217000000_add_idkyp_places_budget`).
 
 ## Enums
 
